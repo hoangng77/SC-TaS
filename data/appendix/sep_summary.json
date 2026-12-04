@@ -1,0 +1,334 @@
+{
+ "separate": {
+  "S1a90": {
+   "n": 20,
+   "censored": 0,
+   "wrong": 0,
+   "ratio": [
+    1.2896400416480738,
+    1.2568713746121678,
+    1.3358846069847319
+   ],
+   "tau_sep_median": 430.5,
+   "tau_ours_median": 328.5,
+   "predicted": 1.2536531738153598,
+   "float_vs_certified_KnownQ_tau_diff": [
+    0,
+    1
+   ]
+  },
+  "S1a0": {
+   "n": 20,
+   "censored": 0,
+   "wrong": 0,
+   "ratio": [
+    1.0146173841826016,
+    1.0120779288977577,
+    1.0175907159408761
+   ],
+   "tau_sep_median": 412.5,
+   "tau_ours_median": 407.5,
+   "predicted": 1.0,
+   "float_vs_certified_KnownQ_tau_diff": [
+    0,
+    0
+   ]
+  },
+  "ArmSharedGain": {
+   "n": 20,
+   "censored": 0,
+   "wrong": 0,
+   "ratio": [
+    1.4621125143513203,
+    1.4101449275362319,
+    1.4848484848484849
+   ],
+   "tau_sep_median": 97.5,
+   "tau_ours_median": 66.0,
+   "predicted": 1.3303897865358738,
+   "float_vs_certified_KnownQ_tau_diff": [
+    0,
+    0
+   ]
+  },
+  "Spacecraft_lib6": {
+   "n": 11,
+   "censored": 0,
+   "wrong": 0,
+   "ratio": [
+    1.9923371647509578,
+    1.9157088122605364,
+    2.0699588477366255
+   ],
+   "tau_sep_median": 517.0,
+   "tau_ours_median": 261.0,
+   "predicted": 1.3400400519711295,
+   "float_vs_certified_KnownQ_tau_diff": [
+    0,
+    0
+   ]
+  }
+ },
+ "prior": {
+  "SC": {
+   "default": {
+    "0.5": {
+     "n": 60,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 57.0
+    },
+    "0.2": {
+     "n": 60,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 59.0
+    },
+    "0.1": {
+     "n": 60,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 60.0
+    },
+    "0.05": {
+     "n": 60,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 60.0
+    },
+    "0.01": {
+     "n": 60,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 61.0
+    }
+   },
+   "precision": {
+    "0.5": {
+     "n": 60,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 28.0
+    },
+    "0.2": {
+     "n": 60,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 28.5
+    },
+    "0.1": {
+     "n": 60,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 29.0
+    },
+    "0.05": {
+     "n": 60,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 30.0
+    },
+    "0.01": {
+     "n": 60,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 32.0
+    }
+   },
+   "scale_mix": {
+    "0.5": {
+     "n": 60,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 30.0
+    },
+    "0.2": {
+     "n": 60,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 31.0
+    },
+    "0.1": {
+     "n": 60,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 32.5
+    },
+    "0.05": {
+     "n": 60,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 33.0
+    },
+    "0.01": {
+     "n": 60,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 34.5
+    }
+   },
+   "informative": {
+    "0.5": {
+     "n": 60,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 20.0
+    },
+    "0.2": {
+     "n": 60,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 21.5
+    },
+    "0.1": {
+     "n": 60,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 22.0
+    },
+    "0.05": {
+     "n": 60,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 22.5
+    },
+    "0.01": {
+     "n": 60,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 23.0
+    }
+   }
+  },
+  "S1": {
+   "default": {
+    "0.5": {
+     "n": 300,
+     "errors": 2,
+     "censored": 0,
+     "median_tau": 4.0
+    },
+    "0.2": {
+     "n": 300,
+     "errors": 1,
+     "censored": 0,
+     "median_tau": 5.0
+    },
+    "0.1": {
+     "n": 300,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 6.0
+    },
+    "0.05": {
+     "n": 300,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 8.0
+    },
+    "0.01": {
+     "n": 300,
+     "errors": 0,
+     "censored": 1,
+     "median_tau": 11.0
+    }
+   },
+   "precision": {
+    "0.5": {
+     "n": 300,
+     "errors": 2,
+     "censored": 0,
+     "median_tau": 4.0
+    },
+    "0.2": {
+     "n": 300,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 4.0
+    },
+    "0.1": {
+     "n": 300,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 5.0
+    },
+    "0.05": {
+     "n": 300,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 6.0
+    },
+    "0.01": {
+     "n": 300,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 9.0
+    }
+   },
+   "scale_mix": {
+    "0.5": {
+     "n": 300,
+     "errors": 1,
+     "censored": 0,
+     "median_tau": 4.0
+    },
+    "0.2": {
+     "n": 300,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 6.0
+    },
+    "0.1": {
+     "n": 300,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 7.0
+    },
+    "0.05": {
+     "n": 300,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 8.0
+    },
+    "0.01": {
+     "n": 300,
+     "errors": 0,
+     "censored": 1,
+     "median_tau": 11.0
+    }
+   },
+   "informative": {
+    "0.5": {
+     "n": 300,
+     "errors": 3,
+     "censored": 0,
+     "median_tau": 3.0
+    },
+    "0.2": {
+     "n": 300,
+     "errors": 2,
+     "censored": 0,
+     "median_tau": 4.0
+    },
+    "0.1": {
+     "n": 300,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 5.0
+    },
+    "0.05": {
+     "n": 300,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 5.0
+    },
+    "0.01": {
+     "n": 300,
+     "errors": 0,
+     "censored": 0,
+     "median_tau": 7.0
+    }
+   }
+  }
+ }
+}

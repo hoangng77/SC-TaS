@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sctas"
+version = "1.0.0"
+description = "Shared-Covariance Track-and-Stop: active hypothesis identification with an unknown noise covariance"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "scipy>=1.11", "python-flint==0.9.0"]
+
+[project.optional-dependencies]
+figures = ["matplotlib>=3.8"]
+test = ["pytest"]
+
+[tool.setuptools]
+packages = ["sctas"]
