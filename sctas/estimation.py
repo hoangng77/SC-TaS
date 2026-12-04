@@ -1,11 +1,5 @@
-"""Joint estimation of (theta, Q) on every hypothesis box with a certified admission check.
-
-For each box, L-BFGS-B on the profile J(theta, Q_hat(theta)) proposes a candidate; the certificate
-module then bounds the box minimum from below and the candidate's value from above (Section 4,
-Joint estimation). The fit is admitted when every bound is valid and the gap is at most kappa.
-"""
+"""Joint fit of (theta, Q) on every hypothesis box, plus the certified admission check."""
 from __future__ import annotations
-
 from dataclasses import dataclass, asdict
 from fractions import Fraction
 import copy
@@ -13,12 +7,9 @@ import itertools
 import math
 import time
 import warnings
-
 import numpy as np
 from scipy.optimize import minimize
-
 from .io import jsonable
-
 
 @dataclass
 class FitResult:
@@ -41,7 +32,6 @@ class FitResult:
 
     @property
     def available(self):
-        """Admitted: certified global gap <= kappa and a valid covariance estimate."""
         return self.status == 'global_gap_verified' and self.candidate_valid
 
     def to_dict(self):
@@ -50,9 +40,7 @@ class FitResult:
         value['theta_display'] = None if self.theta is None else np.asarray(self.theta, float)
         return jsonable(value)
 
-
 def _box_coordinates(exact_box, p):
-    """Exact box, indices of its free coordinates, and float bounds that stay inside the box."""
     exact = tuple((Fraction(lo), Fraction(hi)) for lo, hi in exact_box)
     if len(exact) != p or any(lo > hi for lo, hi in exact):
         raise ValueError('parameter box dimension or orientation')
@@ -70,14 +58,12 @@ def _box_coordinates(exact_box, p):
         bounds.append((left, right))
     return exact, free, np.asarray(bounds, float).reshape(-1, 2)
 
-
 def _restore_point(free_point, exact, free):
     fixed = len(free) != len(exact)
     point = np.asarray([lo for lo, _ in exact], dtype=object if fixed else float)
     for j, value in zip(free, free_point):
         point[j] = float(value)
     return point
-
 
 def _feasible_point(candidate, exact_box, p):
     exact, free, bounds = _box_coordinates(exact_box, p)
@@ -89,12 +75,9 @@ def _feasible_point(candidate, exact_box, p):
     reduced = np.clip(np.asarray(candidate, float)[free], bounds[:, 0], bounds[:, 1])
     return _restore_point(reduced, exact, free)
 
-
 _NUMERICAL_EXCEPTIONS = (np.linalg.LinAlgError, FloatingPointError, OverflowError)
 
-
 def propose_modes(stats, previous=None, *, deadline=None):
-    """Local profile minimisation on each box from its centre, its corners and the previous fit."""
     output = []
     for h, exact_box in enumerate(stats.model.exact_definition['boxes']):
         exact, free, box = _box_coordinates(exact_box, stats.model.param_dim)
@@ -144,13 +127,10 @@ def propose_modes(stats, previous=None, *, deadline=None):
             mode['Q_candidate'] = stats.covariance(mode['theta'])
     return output
 
-
 def unavailable_fit(stats, status='insufficient_data'):
     return FitResult(None, None, None, math.inf, -math.inf, math.inf, [], status, stats.snapshot_id)
 
-
 def _current_scatter(stats, scatter, precision_bits):
-    """Arb statistics of the current prefix, extending `scatter` when it holds an earlier prefix."""
     from .certificates import ArbScatter
     blocks = stats.blocks
     if scatter is None or scatter.precision_bits != precision_bits or scatter.blocks > len(blocks):
@@ -159,13 +139,9 @@ def _current_scatter(stats, scatter, precision_bits):
         scatter.add_block(stats.model, block)
     return scatter
 
-
 def fit_all_modes(stats, *, max_cells=256, gap_target=.05, previous=None, scatter=None,
                   deadline=None, precision_bits=128):
-    """Fit every box, certify each box minimum, and pick the fitted hypothesis (smallest upper bound).
-
-    Returns (FitResult, ArbScatter); pass the scatter back on the next block to reuse it.
-    """
+    """Fit every box, certify each box minimum and return (FitResult, ArbScatter)."""
     from .certificates import certify_mode
     snapshot = stats.snapshot_id
     scatter = _current_scatter(stats, scatter, precision_bits)

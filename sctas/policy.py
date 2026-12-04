@@ -1,31 +1,22 @@
-"""Algorithm 1: joint estimation, tracking and certified stopping, driven only by the observed history."""
+"""Algorithm 1: fit, plan, track and certify after every block."""
 from __future__ import annotations
-
 import copy
 import math
 import time
 from fractions import Fraction
-
 import numpy as np
-
 from .estimation import fit_all_modes, unavailable_fit
 from .stats import SufficientStats
 from .tracking import CTracking
 
-# allocation rule -> planning objective; all rules share the fit, the certificate and the tracking
+# rule -> planning objective (the fit, certificate and tracking are shared)
 OBJECTIVES = {"P1": "logdet", "P2": "trace", "P3": "uniform"}
 
-
 class Policy:
-    """One run of Algorithm 1.
+    """One run of Algorithm 1 with allocation rule P1 (log-det), P2 (trace) or P3 (uniform).
 
-    method: "P1" (SC-TaS, log-det rate), "P2" (Known-Q, trace rate) or "P3" (uniform).
-    Stops at the first block whose certificate Z_lower exceeds log((M - 1)/delta).
-
-    skip_thresholds: optional list of log(1/delta) levels. The certificate is then skipped on blocks
-    where even the upper bound -J_lower(h) + min_g J_upper(g) of the evidence (available from the
-    fit) stays below the smallest level not yet crossed. This cannot change the first crossing of
-    any listed level, and it makes long runs several times faster.
+    skip_thresholds: optional log(1/delta) levels. The certificate is skipped when the upper bound
+    from the fit cannot reach the next uncrossed level, which leaves every first crossing unchanged.
     """
 
     def __init__(self, model, method="P1", *, max_cells=512, oracle_max_cells=512, fit_gap=.05,
@@ -59,7 +50,6 @@ class Policy:
         return len(self.stats.blocks)
 
     def _target(self):
-        """Target allocation for the next block, plus a record of where it came from."""
         uniform = np.full(self.model.num_actions, 1 / self.model.num_actions)
         if self.B < self.model.initialization_blocks:
             return uniform, {'planning_source': 'initialization', 'allocation_source': 'uniform'}, True
@@ -111,7 +101,6 @@ class Policy:
         return False
 
     def _certify(self, certificate):
-        """Z_lower(h) for the fitted hypothesis h, eq. (10)."""
         from .certificates import certify_mode, combine_evidence
         from .verified import ball, upper_float, ctx
         h = self.fit.label
@@ -139,7 +128,6 @@ class Policy:
             self.first_stop_B, self.first_label = self.B, h
 
     def observe(self, block):
-        """Add the block, refit, certify, and return the record of this block."""
         self.stats.add_block(block)
         self.tracking.observe(block.action)
         numeric_error = None
@@ -177,12 +165,8 @@ class Policy:
         self._plan = None
         return row
 
-
 class FixedTargetPolicy(Policy):
-    """Tracks a fixed allocation after the uniform warm-up (D-optimal design and the oracle targets).
-
-    With project=True the target goes through the same forced exploration as Algorithm 1.
-    """
+    """Fixed allocation after the warm-up (D-optimal design, oracle targets)."""
 
     def __init__(self, model, allocation, project=True, **kwargs):
         super().__init__(model, "P3", **kwargs)

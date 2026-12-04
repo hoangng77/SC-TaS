@@ -1,10 +1,9 @@
 """Settings shared by the figure scripts: data and output folders, fonts, colours and rule names."""
 import os
 from pathlib import Path
-
 import matplotlib
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt   # noqa: E402
+import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
@@ -27,15 +26,12 @@ METHODS = {
     "P3":   dict(label="Uniform",    color="#8C8C8C", marker="^", lw=1.2),
 }
 
-
 def style(ax, grid=True):
-    """Light horizontal grid, no top or right spine."""
     if grid:
         ax.grid(True, axis="y", color=GRID, lw=0.5)
         ax.set_axisbelow(True)
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
-
 
 def save(fig, name):
     for ext in FORMATS:
@@ -43,9 +39,7 @@ def save(fig, name):
     plt.close(fig)
     print("wrote", OUT / name)
 
-
 def data(name):
-    """Path of a data file, looked up in data/{figures,appendix,theory,main}."""
     for sub in ("figures", "appendix", "theory", "main"):
         if (DATA / sub / name).exists():
             return DATA / sub / name

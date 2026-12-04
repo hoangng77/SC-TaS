@@ -1,40 +1,28 @@
-"""Affine models x' = base(x, u, a) + Phi(x, u, a) theta + noise, and the static benchmark S1.
-
-A model exposes floating features for fitting and planning, and exact features
-(Fractions or Arb balls) for the certificates. Hypotheses are boxes in theta.
-"""
+"""Affine models x' = base + Phi theta + noise, and the static benchmark S1."""
 from __future__ import annotations
-
 from dataclasses import dataclass, field
 from fractions import Fraction
 import math
 from typing import Any
-
 import numpy as np
-
 
 def _fractions(values):
     a = np.asarray(values)
     return np.array([v if isinstance(v, Fraction) else Fraction.from_float(float(v))
                      for v in a.flat], dtype=object).reshape(a.shape)
 
-
 def _decimal_fractions(values):
     a = np.asarray(values)
     return np.array([v if isinstance(v, Fraction) else Fraction(str(v))
                      for v in a.flat], dtype=object).reshape(a.shape)
 
-
 def default_prior():
-    """Pi_h: uniform theta on the box, inverse-Wishart(d + 2, I) for Q."""
     return {'theta': 'uniform_within_each_mode', 'Q_family': 'finite_inverse_wishart_mixture',
             'nu_rule': 'd+2', 'component_scales': [1.0], 'weights': [1.0],
             'fixed_before_data': True, 'truth_conditioned': False}
 
-
 @dataclass
 class Model:
-    """Linear-in-state affine model; with `static_features` set, Phi does not depend on (x, u)."""
     name: str
     A_base: np.ndarray
     B_fixed: np.ndarray
@@ -93,7 +81,6 @@ class Model:
 
     @property
     def initialization_blocks(self):
-        """B_init = K + d + 2 uniform blocks before the planner is used."""
         return self.num_actions + self.state_dim + 2
 
     def control(self, action, t, x):
@@ -122,7 +109,6 @@ class Model:
         base, phi = self.base_and_features(x, u, action)
         return base + phi @ np.asarray(theta, float)
 
-
 def _static(name, phi, boxes):
     phi = np.asarray(phi, float)
     k, d, p = phi.shape
@@ -131,18 +117,13 @@ def _static(name, phi, boxes):
                  [(np.zeros((d, d)), np.zeros((1, d))) for _ in range(k)],
                  [f'action_{a + 1}' for a in range(k)], 1, np.zeros(d), default_prior(), phi)
 
-
 def make_s1(alpha_deg=90., strengths=(4., 3.)):
-    """S1: y = phi_a theta + eps, phi_1 = (2, 0), phi_2 = sqrt(3) (cos alpha, sin alpha), Q* = I.
-
-    Hypotheses theta in [-0.2, 0.2] (nominal) and [1, 1.4] (fault).
-    """
+    """phi_1 = (2, 0), phi_2 = sqrt(3) (cos alpha, sin alpha), boxes [-0.2, 0.2] and [1, 1.4]."""
     alpha = math.radians(alpha_deg)
     m1, m2 = strengths
     phi = np.array([[math.sqrt(m1), 0.],
                     [math.sqrt(m2) * math.cos(alpha), math.sqrt(m2) * math.sin(alpha)]])[:, :, None]
     return _static('S1', phi, [[[-.2, .2]], [[1., 1.4]]])
-
 
 def make_model(name='S1', **options):
     if name == 'S1':

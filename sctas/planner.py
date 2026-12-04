@@ -1,37 +1,26 @@
-"""The planner: maximise the estimated rate D_hat(w) over the simplex (Section 4 and Appendix C.2).
+"""Planner: maximise the estimated rate D_hat(w), log-det (SC-TaS) or trace (Known-Q).
 
-    logdet: D(w) = H/2 inf_theta log det(I + Q^-1/2 sum_a w_a Gamma_a(theta) Q^-1/2)   (SC-TaS)
-    trace:  D(w) = H/2 inf_theta tr(Q^-1 sum_a w_a Gamma_a(theta))                      (Known-Q)
-
-with Gamma_a(theta) the mismatch second moment between the reference parameter and theta.
-A cutting-plane exchange on floating values proposes w; Arb then verifies a lower bound on
-D_hat(w) (branch-and-bound over the competing boxes) and an upper bound on max_w D_hat(w)
-(a tangent plane of the inner minimum). The target is accepted if the gap is below eta_B.
+Floats propose w and the hardest competitors; Arb then verifies a lower bound on D_hat(w)
+and an upper bound on max_w D_hat(w). The target is used only if the gap is below eta_B.
 """
 from __future__ import annotations
-
 from dataclasses import dataclass, field
 from fractions import Fraction
 import heapq
 import itertools
 import math
 import time
-
 import flint
 import numpy as np
 from scipy.optimize import linprog, minimize
-
 from .verified import ball
-
 
 class _Deadline(RuntimeError):
     pass
 
-
 def _check_deadline(deadline):
     if deadline is not None and time.perf_counter() >= deadline:
         raise _Deadline('planning deadline reached')
-
 
 def _outward(value, lower: bool):
     endpoint = value.lower() if lower else value.upper()
@@ -40,9 +29,7 @@ def _outward(value, lower: bool):
         return -math.inf if lower else math.inf
     return float(np.nextafter(converted, -np.inf if lower else np.inf))
 
-
 def _dyadic_simplex(values, bits=40):
-    """A point of the simplex with dyadic coordinates (exactly nonnegative, exactly summing to one)."""
     values = np.maximum(np.asarray(values, dtype=float), 0.)
     if not np.all(np.isfinite(values)) or values.sum() <= 0:
         values = np.ones(len(values))
@@ -55,7 +42,6 @@ def _dyadic_simplex(values, bits=40):
     for i in range(remainder):
         counts[order[i % len(order)]] += 1
     return counts.astype(float) / denominator
-
 
 @dataclass
 class PlanResult:
@@ -70,13 +56,9 @@ class PlanResult:
     adversaries: list = field(default_factory=list)
     diagnostics: dict = field(default_factory=dict)
 
-
 class VerifiedMoments:
-    """Arb tensor T[a][i][j] = E[(1/H) sum_s Phi_s[:, i] Phi_s[:, j]^T] at the reference parameter.
-
-    S1 has static features. For the plants, T is the Monte Carlo estimate at the box centre nearest
-    the reference (FeatureModel.planning_tensor): the planner's bounds are then planning quantities,
-    while the stopping certificate stays rigorous.
+    """Moment tensor at the reference parameter, in Arb. For the plants it is the Monte Carlo
+    estimate at the nearest box centre, so the planner's bounds are planning quantities only.
     """
 
     def __init__(self, model, reference_theta, reference_Q):
@@ -174,10 +156,8 @@ class VerifiedMoments:
             raise ArithmeticError("point evaluation failed")
         return max(0., _outward(value, True)), _outward(value, False)
 
-
 def _boundary_boxes(boxes, reference_theta):
-    """Faces of the competing boxes; enough because Gamma_a(t v) = t^2 Gamma_a(v) makes both
-    criteria nondecreasing along every ray leaving the reference parameter."""
+    """Box faces suffice: Gamma(t v) = t^2 Gamma(v), so both rates grow along rays."""
     result = []
     reference_theta = np.array([t if isinstance(t, Fraction) else Fraction.from_float(float(t))
                                 for t in reference_theta], dtype=object)
@@ -193,9 +173,7 @@ def _boundary_boxes(boxes, reference_theta):
                 result.append(edge)
     return result
 
-
 def _feasible_exact(theta, boxes):
-    """Nearest point of the exact (rational) competing boxes to a floating candidate."""
     theta = np.asarray(theta, dtype=object)
     candidates = []
     for box in boxes:
@@ -205,12 +183,8 @@ def _feasible_exact(theta, boxes):
         candidates.append((distance, projected))
     return min(candidates, key=lambda item: item[0])[1]
 
-
 def _inner_verified(moments, w, boxes, objective, tolerance, max_cells, candidates=(), deadline=None):
-    """Verified bounds on D_hat(w) = min over the competing boxes, by branch-and-bound on their faces.
-
-    Returns (lower, upper, minimising theta, cells evaluated).
-    """
+    """Verified [lower, upper] on D_hat(w) by branch-and-bound over the competing boxes."""
     heap, serial, evaluations = [], itertools.count(), 0
     best_upper, best_theta = math.inf, None
     for theta in candidates:
@@ -254,10 +228,7 @@ def _inner_verified(moments, w, boxes, objective, tolerance, max_cells, candidat
     lower = min(best_upper, heap[0][0]) if heap else best_upper
     return lower, best_upper, best_theta, evaluations
 
-
 class _FloatGame:
-    """Floating version of the planning game, used only to propose w and the hardest competitors."""
-
     def __init__(self, tensor, reference_theta, Q, H, objective):
         self.tensor, self.theta, self.Q, self.H, self.objective = tensor, reference_theta, Q, H, objective
         self.Qinv = np.linalg.inv(Q)
@@ -278,7 +249,6 @@ class _FloatGame:
         return float(value), gradient
 
     def solve_pool(self, pool, initial, deadline=None):
-        """max_w min over the competitor pool (an LP for the trace rate, SLSQP for log-det)."""
         _check_deadline(deadline)
         K = len(initial)
         if self.objective == "trace":
@@ -303,7 +273,6 @@ class _FloatGame:
         return _dyadic_simplex(result.x[:K]) if np.all(np.isfinite(result.x[:K])) else initial
 
     def local_adversaries(self, w, boxes, deadline=None):
-        """Hardest competitor in each box for the current w (L-BFGS-B from the centre and corners)."""
         result = []
         for box in boxes:
             starts = [np.mean(box, axis=1)] + [np.array(v) for v in itertools.product(*box)]
@@ -318,10 +287,8 @@ class _FloatGame:
             result.append(min(candidates, key=lambda theta: self.value_gradient(w, theta)[0]))
         return result
 
-
 def _tangent_upper(moments, game, w, pool, objective, exact_boxes):
-    """Verified upper bound on max_w D_hat(w). For any mixture lambda over competitors, the lambda-average
-    of their (concave) rates bounds the inner minimum from above, and so does its tangent plane at w."""
+    """Verified upper bound on max_w D_hat(w) from a tangent plane of a mixture of competitors."""
     values, gradients = zip(*(game.value_gradient(w, theta) for theta in pool))
     values, gradients = np.array(values), np.array(gradients)
     intercepts = values - gradients @ w
@@ -351,14 +318,9 @@ def _tangent_upper(moments, game, w, pool, objective, exact_boxes):
     upper = max(_outward(intercept + gradient, False) for gradient in total_gradient)
     return upper, lam
 
-
 def plan_allocation(model, reference_theta, reference_Q, mode_index, objective="logdet",
                     tolerance=.05, max_cells=2000, max_exchange=8, precision=128, deadline=None):
-    """Maximise D_hat(w) for the fitted hypothesis `mode_index` at the reference pair (theta, Q).
-
-    `lower` bounds D_hat(w) at the returned w, `upper` bounds max_w D_hat(w); the result is
-    `acceptable` when upper - lower <= tolerance (eta_B in the paper).
-    """
+    """Plan for hypothesis mode_index at (theta, Q); acceptable when upper - lower <= tolerance."""
     if objective not in ("logdet", "trace"):
         raise ValueError("objective must be logdet or trace")
     w = _dyadic_simplex(np.ones(model.num_actions))

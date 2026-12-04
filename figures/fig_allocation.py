@@ -4,10 +4,8 @@
     python fig_allocation.py
 """
 import json
-
 import numpy as np
 import matplotlib.pyplot as plt
-
 from config import METHODS, style, save, data
 
 PANELS = ["P1", "P2"]

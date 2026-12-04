@@ -1,27 +1,16 @@
-"""Certified bounds on the profile likelihood and the Pi_h-averaged likelihood over a parameter box.
-
-Every quantity that enters a bound is computed in Arb from the stored observations. Floating
-optimizers only propose points. The box is refined by branch-and-bound; each cell encloses the
-scatter S(theta), and a verified Taylor bound on log det tightens the profile and the
-inverse-Wishart mixture terms (Appendix C.1 and C.4).
-"""
+"""Certified (Arb) bounds on the profile likelihood and the mixture likelihood over a box."""
 from __future__ import annotations
-
 from dataclasses import dataclass
 from fractions import Fraction
 import heapq
 import math
 import time
 from typing import Any
-
 import numpy as np
-
 from .verified import arb, arb_mat, ctx, ball, rational, matrix, identity, norm_bound, trace, lower_float, upper_float
-
 
 @dataclass(frozen=True)
 class IWPrior:
-    """Finite mixture of inverse-Wishart(nu, q I) laws; nu = d + 2 by default."""
     scales: tuple = (1,)
     weights: tuple | None = None
     nu: int | None = None
@@ -39,7 +28,6 @@ class IWPrior:
             raise ValueError('a proper inverse-Wishart law needs nu > d - 1')
         return scales, weights, nu
 
-
 def prior_from_config(prior):
     if prior is None:
         return IWPrior()
@@ -51,9 +39,8 @@ def prior_from_config(prior):
                    None if weights is None else tuple(Fraction(str(x)) for x in weights),
                    prior.get('nu'))
 
-
 class ArbScatter:
-    """Sufficient statistics R0, R1, R2 (see stats.py) accumulated in Arb from exact features."""
+    """R0, R1, R2 of stats.py, accumulated in Arb from the exact features."""
 
     def __init__(self, state_dim, param_dim, precision_bits=128):
         self.d, self.p, self.n = int(state_dim), int(param_dim), 0
@@ -124,7 +111,6 @@ class ArbScatter:
         return result
 
     def evaluate_profile(self, theta):
-        """Enclosure of the profile at one point, or (-inf, inf) if it cannot be resolved."""
         with ctx.workprec(self.precision_bits):
             if self.n == 0:
                 return (0.0, 0.0)
@@ -134,16 +120,13 @@ class ArbScatter:
             value = _profile_from_logdet(det.log(), self.n, self.d)
             return (lower_float(value), upper_float(value))
 
-
 def _profile_from_logdet(logdet, n, d):
     return (arb(n * d) / 2 * ((2 * arb.pi()).log() + 1)
             + arb(n) / 2 * (logdet - d * arb(n).log()))
 
-
 def _log_multigamma(a, d):
     return arb(d * (d - 1)) / 4 * arb.pi().log() + sum(
         ((a - arb(j) / 2).lgamma() for j in range(d)), arb(0))
-
 
 def _iw_constants(n, d, prior):
     scales, weights, nu = prior.components(d)
@@ -152,7 +135,6 @@ def _iw_constants(n, d, prior):
               + _log_multigamma(exponent, d) - _log_multigamma(arb(nu) / 2, d))
     return [(ball(q), ball(w), common + arb(nu * d) / 2 * ball(q).log(), exponent)
             for q, w in zip(scales, weights)]
-
 
 @dataclass
 class ModeCertificate:
@@ -184,7 +166,6 @@ class ModeCertificate:
     def cells_used(self):
         return self.cells
 
-
 @dataclass
 class _Cell:
     bounds: tuple
@@ -194,7 +175,6 @@ class _Cell:
     g_upper: Any
     volume: Any
     center: tuple
-
 
 def _cell_box(box, p):
     box = np.asarray(box, dtype=object)
@@ -207,14 +187,10 @@ def _cell_box(box, p):
         raise ValueError('Parameter boxes must be nonempty')
     return bounds
 
-
 def _free_volume(bounds):
-    """Lebesgue volume in free coordinates (Dirac mass for fixed ones)."""
     return math.prod(hi - lo for lo, hi in bounds if lo < hi)
 
-
 def _export_candidate(theta, bounds):
-    """Binary64 free coordinates; fixed coordinates retain their exact value."""
     output = []
     for x, (lo, hi) in zip(theta, bounds):
         if lo == hi:
@@ -232,14 +208,8 @@ def _export_candidate(theta, bounds):
         output.append(value)
     return output
 
-
 def _taylor_logdet(center_matrix, derivatives, hess_norms, derivative_norms, radii, omega):
-    """log det at the cell centre and a verified bound on its variation over the cell; None on failure.
-
-    The scatter is PSD by construction, so a positive centre determinant proves it is SPD.
-    Weyl's inequality with ||inverse||_inf bounds the smallest eigenvalue over the cell.
-    The same argument applies to qI + S.
-    """
+    """log det at the cell centre plus a verified bound on its variation over the cell (Weyl)."""
     determinant = center_matrix.det()
     if not determinant > 0:
         return None
@@ -264,7 +234,6 @@ def _taylor_logdet(center_matrix, derivatives, hess_norms, derivative_norms, rad
     error = error.upper().min((d * omega / lam).upper())
     return determinant.log(), error.upper()
 
-
 def _evaluate_cell(stats, bounds, constants, want_mixture, use_taylor=True):
     p, d, n = stats.p, stats.d, stats.n
     center = tuple((lo + hi) / 2 for lo, hi in bounds)
@@ -276,7 +245,7 @@ def _evaluate_cell(stats, bounds, constants, want_mixture, use_taylor=True):
     for j in range(p):
         difference += derivatives[j] * u[j]
         for k in range(p):
-            # u_j * u_k rather than a power: valid for intervals containing zero.
+            # u_j * u_k, not a power: fine for intervals containing 0
             difference += stats.R2[j][k] * (u[j] * u[k])
     S = S0 + difference
     determinant = S.det()
@@ -312,7 +281,7 @@ def _evaluate_cell(stats, bounds, constants, want_mixture, use_taylor=True):
             for q, w, constant, exponent in constants:
                 T = S + identity(d) * q
                 detT = T.det()
-                # S is PSD, so det(qI + S) >= q^d; Hadamard's inequality gives a finite upper bound.
+                # S is PSD so det(qI + S) >= q^d; Hadamard gives a finite upper bound
                 det_lower = (q ** d).lower()
                 if detT.is_finite():
                     det_lower = det_lower.max(detT.lower())
@@ -335,15 +304,10 @@ def _evaluate_cell(stats, bounds, constants, want_mixture, use_taylor=True):
     volume = ball(_free_volume(bounds))
     return _Cell(bounds, low, high, g_lower.lower(), g_upper.upper(), volume, center)
 
-
 def certify_mode(stats, box, prior=None, *, candidate=None, max_cells=512,
                  gap_target=.02, task='both', max_seconds=None, use_taylor=True,
                  deadline=None):
-    """Bounds over the whole box; an exhausted budget returns valid but looser bounds.
-
-    task='profile' bounds inf_theta J(theta, Q_hat(theta)) (fit admission); task='mixture'
-    bounds log of the Pi_h-averaged likelihood (stopping). max_cells caps the retained cells.
-    """
+    """Bound the profile (task='profile') or the log mixture likelihood (task='mixture') over a whole box."""
     started = time.perf_counter()
     if (task not in ('profile', 'mixture', 'both') or isinstance(max_cells, bool)
             or not isinstance(max_cells, (int, np.integer)) or max_cells < 1
@@ -357,7 +321,7 @@ def certify_mode(stats, box, prior=None, *, candidate=None, max_cells=512,
         raise ValueError('deadline must be finite')
     bounds = _cell_box(box, stats.p)
     want_mixture = task != 'profile'
-    # The profile does not depend on the prior.
+    # the profile does not depend on the prior
     prior = prior_from_config(prior) if want_mixture else None
     free_axes = [j for j, (lo, hi) in enumerate(bounds) if lo < hi]
     with ctx.workprec(stats.precision_bits):
@@ -464,12 +428,8 @@ def certify_mode(stats, box, prior=None, *, candidate=None, max_cells=512,
                                mixture_status=mixture_status, region=bounds,
                                termination_reason=reason)
 
-
 def combine_evidence(log_mixture_lower, rival_profile_lowers, *, delta=None, log_inv_delta=None):
-    """Z_lower = log-mixture lower bound + min over rivals of the profile lower bound, eq. (10).
-
-    Returns (Z_lower, upper bound on beta = log((M - 1)/delta), Z_lower > beta).
-    """
+    """Z_lower of eq. (10), and whether it crosses log((M - 1)/delta)."""
     rivals = list(rival_profile_lowers)
     if not rivals or (delta is None) == (log_inv_delta is None):
         raise ValueError('Provide rivals and exactly one confidence parameter')

@@ -1,25 +1,14 @@
-"""Floating-point stopping statistics evaluated on every prefix of a recorded run.
+"""Floating-point stopping statistics, evaluated on every prefix of a recorded run.
 
-Sampling does not depend on delta, so one run gives the stopping time of a rule at every level.
-All systems here have one parameter entering affinely: residual e = y - base - Phi theta.
-
-Known-covariance certificate (natural method and the true-Q* check), for a fixed Q:
-    Z(h) = log int l_B(theta, Q) Pi_h(dtheta) - log sup_{theta in Theta_-h} l_B(theta, Q)
-with Pi_h uniform on the box. The natural method plugs in Q_hat_B = S_B(theta_hat_B) / n_B.
-
-Our statistic without certification (`statistic`), with Q shared by all controllers ("shared") or one
-covariance per controller ("separate"), and an IW(nu, q I) mixture:
-    log m = -(n d/2) log pi + log G_d((nu+n)/2) - log G_d(nu/2) + (nu d/2) log q - ((nu+n)/2) log det(S + q I)
-It lies inside the certified bounds recorded by the runs at every checked block.
+natural / knownQ: known-covariance certificate with Q = Q_hat_B (plug-in) or Q = Q*.
+statistic(): our statistic without certification, with one shared Q or one Q per controller.
+All systems here have a single parameter, e = y - base - Phi theta.
 """
 import math
-
 import numpy as np
 from scipy.special import log_ndtr, logsumexp, multigammaln
 
-
 def transitions(model, raw):
-    """(residual y - base, Phi, block index) for every transition of the run, in order."""
     X, U, Y, A = raw["x"], raw["u"], raw["x_next"], raw["action"]
     Bn, H, d = Y.shape
     r, P, blk = [], [], []
@@ -32,10 +21,8 @@ def transitions(model, raw):
             r.append(Y[b, s] - base); P.append(np.asarray(phi, float).reshape(d, -1)); blk.append(b)
     return np.array(r), np.array(P)[:, :, 0], np.array(blk)          # p = 1
 
-
 def _logdiffexp(a, b):          # log(e^a - e^b), a > b
     return a + np.log1p(-np.exp(b - a))
-
 
 def global_fit_from_moments(Srr, Srp, Spp, n, boxes, grid=4001):
     """Profile ML fit: minimise log det S(theta), S(theta) = Srr - theta (Srp + Srp^T) + theta^2 Spp."""
@@ -51,7 +38,6 @@ def global_fit_from_moments(Srr, Srp, Spp, n, boxes, grid=4001):
     _, h, t = best
     return h, t, (Srr - t * C + t * t * Spp) / n
 
-
 def certificate_from_moments(Srr, Srp, Spp, n, Q, boxes):
     """Log-mixture and profile log-likelihood of every box for a fixed Q, from the sufficient statistics."""
     Qi = np.linalg.inv(Q)
@@ -66,10 +52,8 @@ def certificate_from_moments(Srr, Srp, Spp, n, Q, boxes):
         tc = min(max(mth, lo), hi); prof.append(K0 - 0.5 * Aq * (tc - mth) ** 2)
     return logmix, prof
 
-
 def first_stops(model, raw, boxes, Qstar, deltas, B_mins):
-    """First stops {B_min: {"natural": {delta: (B, label)}, "knownQ": {...}}} of the plug-in and true-Q*
-    certificates, for each earliest allowed block B_min (1, or the warm-up B_init)."""
+    """First stops of the plug-in and true-Q* rules: {B_min: {rule: {delta: (B, label)}}}."""
     r, P, blk = transitions(model, raw)
     M = len(boxes); Bn = int(blk.max()) + 1
     out = {bm: {"natural": {}, "knownQ": {}} for bm in B_mins}
@@ -96,9 +80,7 @@ def first_stops(model, raw, boxes, Qstar, deltas, B_mins):
                         out[bm][name][dl] = (B, lab)
     return out
 
-
 class Prefix:
-    """Accumulates per-controller sufficient statistics block by block."""
     def __init__(self, K, d):
         self.K, self.d = K, d
         self.Srr = np.zeros((K, d, d)); self.Srp = np.zeros((K, d, d)); self.Spp = np.zeros((K, d, d))
@@ -108,14 +90,12 @@ class Prefix:
         self.Srr[a] += r.T @ r; self.Srp[a] += r.T @ P; self.Spp[a] += P.T @ P; self.n[a] += len(r)
 
     def S(self, th, a=None):
-        """Scatter at grid th: shape (T, d, d); a=None pools all controllers."""
         if a is None:
             Srr, Srp, Spp = self.Srr.sum(0), self.Srp.sum(0), self.Spp.sum(0)
         else:
             Srr, Srp, Spp = self.Srr[a], self.Srp[a], self.Spp[a]
         C = Srp + Srp.T
         return Srr[None] - th[:, None, None] * C[None] + (th ** 2)[:, None, None] * Spp[None]
-
 
 def log_iw_marginal(S, n, d, nu, scales, weights):
     """log int prod N(e;0,Q) IW-mixture(dQ), vectorised over the leading axis of S."""
@@ -127,13 +107,11 @@ def log_iw_marginal(S, n, d, nu, scales, weights):
         out.append(math.log(w) + const - (nu + n) / 2 * ld)
     return logsumexp(np.array(out), axis=0)
 
-
 def log_profile(S, n, d):
     """max_Q log prod N(e;0,Q) = -(n d/2)(log 2 pi + 1) - (n/2) log det(S/n); -inf if S singular."""
     sgn, ld = np.linalg.slogdet(S)
     val = -n * d / 2 * (math.log(2 * math.pi) + 1) - n / 2 * (ld - d * math.log(n))
     return np.where(sgn > 0, val, np.inf)          # singular scatter: likelihood unbounded
-
 
 def statistic(pre, boxes, label, mode, prior, grid=2001):
     """Z(label) for mode 'shared' or 'separate'."""
@@ -155,7 +133,6 @@ def statistic(pre, boxes, label, mode, prior, grid=2001):
         if g != label:
             prof = max(prof, np.max(per_theta(np.linspace(l2, h2, grid), "prof")))
     return log_mix - prof
-
 
 def fit_label(pre, boxes, mode, grid=2001):
     """Label of the profile-likelihood fit under the given covariance class."""

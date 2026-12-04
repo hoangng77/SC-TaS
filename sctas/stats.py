@@ -1,17 +1,11 @@
-"""Floating sufficient statistics of the observed transitions (used to propose fits, not to bound)."""
+"""Float sufficient statistics, used to propose fits (bounds come from certificates.py)."""
 from __future__ import annotations
-
 import copy
 import math
-
 import numpy as np
 
-
 class SufficientStats:
-    """S(theta) = sum_t (y_t - Phi_t theta)(y_t - Phi_t theta)^T with y_t = x_{t+1} - base_t.
-
-    Stored as R0 = sum y y^T, R1[i] = sum y Phi[:, i]^T, R2[i, j] = sum Phi[:, i] Phi[:, j]^T.
-    """
+    """S(theta) = sum (y - Phi theta)(y - Phi theta)^T, kept as R0, R1, R2."""
 
     def __init__(self, model):
         self.model = model
@@ -24,7 +18,6 @@ class SufficientStats:
 
     @property
     def snapshot_id(self):
-        """Identifies the observed prefix: (blocks, transitions)."""
         return (len(self._blocks), self.n)
 
     @property
@@ -67,7 +60,7 @@ class SufficientStats:
                 + np.einsum("j,ijde->ide", theta, self.R2 + self.R2.swapaxes(0, 1)))
 
     def profile(self, theta, gradient=False):
-        """Profile negative log-likelihood J(theta, S(theta)/n) in nats; +inf if S is singular."""
+        """Profile negative log-likelihood in nats (inf if S(theta) is singular)."""
         failed = (math.inf, np.zeros(self.model.param_dim)) if gradient else math.inf
         if self.n < self.model.state_dim:
             return failed
@@ -87,5 +80,4 @@ class SufficientStats:
         return float(value), grad
 
     def covariance(self, theta):
-        """Q_hat(theta) = S(theta) / n, eq. (8)."""
         return self.scatter(theta) / self.n

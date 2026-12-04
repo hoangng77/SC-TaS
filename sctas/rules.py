@@ -9,15 +9,13 @@
 """
 import numpy as np
 from scipy.optimize import minimize
-
 from .runner import run_trial
 
 ALIASES = {"sctas": "P1", "knownq": "P2", "uniform": "P3", "dopt": "DOPT"}
 _DOPT_CACHE = {}
 
-
 def fisher_tensors(model, n=120, seed=3, sigma=1.0):
-    """F_a = E[(1/H) sum_s Phi_s^T Phi_s] at the nominal box centre (Q = I in scaled units)."""
+    """F_a at the nominal box centre (Q = I in scaled units)."""
     if getattr(model, "static_features", None) is not None:
         phi = np.asarray(model.static_features, float)
         return np.einsum("adp,adq->apq", phi, phi)
@@ -36,9 +34,7 @@ def fisher_tensors(model, n=120, seed=3, sigma=1.0):
         F[a] /= n
     return F
 
-
 def d_optimal_allocation(model):
-    """argmax_w log det(sum_a w_a F_a) over the simplex (Nelder-Mead from several starts)."""
     sf = getattr(model, "static_features", None)
     key = (model.name, None if sf is None else np.asarray(sf, float).tobytes(),
            np.asarray(model.boxes, float).tobytes())
@@ -63,17 +59,13 @@ def d_optimal_allocation(model):
     _DOPT_CACHE[key] = w
     return w
 
-
 def oracle_allocation(model, truth, objective="logdet", max_cells=512):
-    """w* (logdet) or w^tr (trace) at the true instance; available only in simulation."""
     from .planner import plan_allocation
     return plan_allocation(model, truth.theta, truth.Q, truth.label, objective=objective,
                            max_cells=max_cells, tolerance=1e-5).w
 
-
 def run(model, truth, rule, *, output, replication, seed, B_max, log_inv_delta=320.0,
         continuation=False, max_cells=512, skip_thresholds=None):
-    """Run one trial of `rule` (see the module docstring)."""
     rule = ALIASES.get(rule, rule)
     common = dict(replication=replication, seed=seed, output=output, B_max=B_max, max_cells=max_cells,
                   oracle_max_cells=max_cells, log_inv_delta=log_inv_delta, continuation=continuation,

@@ -1,43 +1,26 @@
-"""One simulated run: the truth stays here and in the simulator, the policy only sees blocks.
-
-Output folder:
-    trajectory.jsonl   one record per block (fit, certificate, allocation)
-    raw_data.npz       the observed blocks (x, u, x_next, action)
-    run_summary.json   stopping time, decision, counts, timings
-    evaluation.json    the truth and whether the decision was correct (written last)
-"""
+"""Simulate one run; writes trajectory.jsonl, raw_data.npz, run_summary.json and evaluation.json."""
 from __future__ import annotations
-
 from pathlib import Path
 import platform
 import time
-
 import numpy as np
 import scipy
-
 from .io import canonical_hash, write_json, append_jsonl, jsonable
 from .policy import Policy, FixedTargetPolicy
 from .simulator import Simulator
 
-
 def stream_id(model, truth, replication):
-    """Noise-stream identifier. It depends on the model, the instance and the replication, but not
-    on the allocation rule, so every rule is run on common random numbers. (The "split" tag is a
-    fixed label kept so that the published runs reproduce exactly.)"""
+    """Same for every rule, so all rules see the same noise (paired comparisons)."""
     model_hash = canonical_hash({"model": model.name, "definition": model.exact_definition,
                                  "prior": model.prior, "H": model.H})
+    # "split" is a fixed tag; keep it or the published runs will not reproduce
     return canonical_hash({"split": "development_10", "model_hash": model_hash,
                            "instance": truth.instance_id, "replication": int(replication)})
-
 
 def run_trial(model, truth, *, method="P1", replication=0, seed=20260923, output, B_max=256,
               max_cells=512, oracle_max_cells=512, delta=None, log_inv_delta=320.0, continuation=False,
               fixed_allocation=None, project=True, skip_thresholds=None, precision_bits=128):
-    """Run Algorithm 1 until the first certified crossing (or B_max blocks).
-
-    method: "P1", "P2", "P3", or "fixed" with `fixed_allocation`.
-    continuation: keep sampling after the stop, to record later crossings on the same path.
-    """
+    """Run until the first certified crossing or B_max blocks."""
     output = Path(output)
     if output.exists() and any(output.iterdir()):
         raise FileExistsError(f"refusing to overwrite {output}")

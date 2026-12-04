@@ -8,9 +8,7 @@ Rules: P1 = SC-TaS, P2 = Known-Q, DOPT = D-optimal, P3 = Uniform.
 import json
 import math
 from pathlib import Path
-
 import numpy as np
-
 from load import R, paired, stat_ci, taus, records, center
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,40 +28,31 @@ SYSTEMS = [("Pendulum", "Pendulum", 1), ("CartPole", "CartPole", 1),
 TRUTHS = {p: ["nominal", "degraded", "severe"] for p, _, _ in SYSTEMS if p.startswith(("Arm", "Space"))}
 ALPHAS = sorted({float(r["task"]["alpha"]) for r in records("alpha")})
 
-
 def kl(L):
     d = math.exp(-L)
     return (1 - 2 * d) * (math.log1p(-d) + L)
-
 
 def s1_dstar(deg):
     s2 = math.sin(math.radians(deg)) ** 2
     return max(0.5 * math.log(1 + 4 * w + 3 * (1 - w) + 12 * w * (1 - w) * s2) for w in np.linspace(0, 1, 4001))
 
-
 def level(p):
     return 500.0 if p.startswith("Spacecraft") else 320.0
 
-
 def bound(p, h):
-    """Lower bound kl(1 - delta, delta) / D* in blocks."""
     return kl(level(p)) / BND[f"{p}|{h}"]["Dstar"]
-
 
 def span(vals):
     lo, hi = f"{min(vals):.2f}", f"{max(vals):.2f}"
     return lo if lo == hi else f"{lo}--{hi}"
 
-
 def sep(p):
     return [max(1.0, SEP[p][str(h)]["ratio"]) for h in range(3)]
-
 
 def bold_if(v, lo):
     return r"\textbf{" + v + "}" if lo > 1.0 else v
 
-
-# ---------------------------------------------------------------- tables
+# tables
 comparisons = []            # (system, truth, rule, stat, lo, hi) for every paired comparison
 for a in ALPHAS:
     for m in ("P2", "DOPT", "P3"):
@@ -102,13 +91,11 @@ TAU = r"\tau_{\text{SC-TaS}}"
     rf"System & Truth & ${TAU}$ & $\tau_{{\rm LB}}$ & Known-$Q$ & D-optimal & Uniform & Correct \\"
     "\n" r"\midrule" "\n" + "\n".join(app_rows) + "\n" r"\bottomrule" "\n" r"\end{tabular}" "\n")
 
-# ---------------------------------------------------------------- numbers.tex
+# numbers.tex
 mac = {}
-
 
 def put(name, value, fmt="{:.2f}"):
     mac[name] = MISSING if value is None or (isinstance(value, float) and math.isnan(value)) else fmt.format(value)
-
 
 truth_of = lambda r: r["task"].get("truth", 0)
 put("NumRuns", len(R), "{:,}")

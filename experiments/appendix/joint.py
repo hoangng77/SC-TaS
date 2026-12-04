@@ -15,9 +15,7 @@ import json
 import math
 import shutil
 import sys
-
 import numpy as np
-
 from common import WORK, DELTAS, runs, model_of
 from sctas import Truth, make_s1, run
 import float_rules
@@ -25,7 +23,6 @@ import float_rules
 GRIDS = {"on": (0.5, 0.7, 1.0, 1.4, 2.0), "off": (0.6, 0.85, 1.2, 1.7)}
 NOISE = {"aniso": np.diag([2.0, 0.5]), "big": 3.0 * np.eye(2)}
 OUT = WORK / "joint"
-
 
 def first_crossings(m, folder, levels):
     raw = np.load(folder / "raw_data.npz")
@@ -65,7 +62,6 @@ def first_crossings(m, folder, levels):
             break
     return out, {f"{g}|{L:.3f}": s for (g, L), s in pair_level.items()}, int(blk.max()) + 1
 
-
 def high():
     R = {r["run"]: r for r in map(json.loads, open(WORK / "separate" / "sep_results.jsonl"))}
     with open(OUT / "joint_high.jsonl", "w") as out:
@@ -79,7 +75,6 @@ def high():
                        **{k: v.get(L) for k, v in fc.items()}, pair_levels=lev)
             out.write(json.dumps(rec) + "\n")
 
-
 def practical():
     levels = tuple(-math.log(dl) for dl in DELTAS)
     with open(OUT / "joint_practical.jsonl", "w") as out:
@@ -90,9 +85,7 @@ def practical():
                        **{k: {f"{math.exp(-L):.2g}": v.get(L) for L in levels} for k, v in fc.items()})
             out.write(json.dumps(rec) + "\n")
 
-
 def run_offmodel(case, worker, n_workers):
-    """Known-Q runs on S1 (alpha = 90, truth on the box edge, 60 blocks) with noise off the grid."""
     m = make_s1(90.0)
     jobs = [(mode, th, rep) for mode, th in ((0, 0.2), (1, 1.0)) for rep in range(150)]
     levels = sorted(-math.log(d) for d in DELTAS)
@@ -103,7 +96,6 @@ def run_offmodel(case, worker, n_workers):
         shutil.rmtree(folder, ignore_errors=True)
         run(m, Truth(np.array([th]), NOISE[case], mode, f"S1/edge{mode}/{case}"), "P2", output=folder,
             replication=rep, seed=20260923 + rep, B_max=60, log_inv_delta=500.0, skip_thresholds=levels)
-
 
 def eval_offmodel(case):
     m = make_s1(90.0)
@@ -135,7 +127,6 @@ def eval_offmodel(case):
                     break
             rec["ours"] = ours
             out.write(json.dumps(rec) + "\n")
-
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)

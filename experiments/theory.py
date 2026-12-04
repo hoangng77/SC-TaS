@@ -14,13 +14,12 @@ import json
 import math
 import sys
 from pathlib import Path
-
 import numpy as np
 from scipy.optimize import linprog, minimize
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from sctas.plants import PLANTS   # noqa: E402
+from sctas.plants import PLANTS
 
 OUT = ROOT / "data" / "theory"
 SYSTEMS = (("Pendulum", "Pendulum"), ("CartPole", "CartPole"), ("TwoLinkArm", "2-link arm, per-joint faults"),
@@ -28,15 +27,12 @@ SYSTEMS = (("Pendulum", "Pendulum"), ("CartPole", "CartPole"), ("TwoLinkArm", "2
            ("Spacecraft_r2", "Spacecraft, 2 axes"), ("Spacecraft_r3", "Spacecraft, 3 axes"),
            ("Spacecraft_lib6", "Spacecraft, 6-test library"))
 
-
 def kl(log_inv_delta):
     """kl(1 - delta, delta), the numerator of the lower bound E[tau] >= kl / D*."""
     d = math.exp(-log_inv_delta)
     return (1 - 2 * d) * (math.log1p(-d) + log_inv_delta)
 
-
 def alternatives(m, star, h, per_axis=3):
-    """theta* - theta for theta on a grid of every competing box."""
     out = []
     for g in range(m.num_modes):
         if g != h:
@@ -44,19 +40,14 @@ def alternatives(m, star, h, per_axis=3):
                 out.append(star - np.asarray(c, float))
     return out
 
-
 def gammas(T, dvec):
     return np.einsum("aikjl,k,l->aij", T, dvec, dvec)
 
-
 def rate(w, T, alts, H):
-    """D(w) with Q* = I."""
     return 0.5 * H * min(np.linalg.slogdet(np.eye(T.shape[1]) + np.einsum("a,aij->ij", w, gammas(T, d)))[1]
                          for d in alts)
 
-
 def optimise(T, alts, H, seed=0):
-    """(D*, w*) by Nelder-Mead on the simplex from several starts."""
     K = T.shape[0]
     rng = np.random.default_rng(seed)
     starts = ([np.ones(K) / K] + [np.eye(K)[i] * .85 + .15 / K for i in range(K)]
@@ -71,9 +62,7 @@ def optimise(T, alts, H, seed=0):
             best = (v, w)
     return best
 
-
 def trace_design(T, alts):
-    """w^tr = argmax_w min_theta tr(sum_a w_a Gamma_a(theta))."""
     K = T.shape[0]
     f = lambda w: min(np.trace(np.einsum("a,aij->ij", w, gammas(T, d))) for d in alts)
     best = (-np.inf, None)
@@ -84,7 +73,6 @@ def trace_design(T, alts):
         if f(w) > best[0]:
             best = (f(w), w)
     return best[1]
-
 
 def d_optimal(F):
     K = F.shape[0]
@@ -100,13 +88,11 @@ def d_optimal(F):
             best = (r.fun, np.abs(r.x) / np.abs(r.x).sum())
     return best[1]
 
-
 def instances(name):
     m = PLANTS[name]()
     for h in range(m.num_modes):
         star = np.asarray(m.boxes[h], float).mean(axis=1)
         yield m, h, star, m.feature_moments(star), alternatives(m, star, h)
-
 
 def bounds():
     res = {}
@@ -117,7 +103,6 @@ def bounds():
                                       bound320=kl(320.) / D, bound500=kl(500.) / D)
             print(f"{name:16s} truth {h}: D* = {D:7.3f}   kl/D* at 320: {kl(320.) / D:6.1f}", flush=True)
     return "rot_bounds.json", res
-
 
 def predictions():
     res = {}
@@ -136,15 +121,12 @@ def predictions():
                   flush=True)
     return "dopt_pred.json", res
 
-
 def _dsep_star(C):
-    """max_w min_j C[j] @ w as a linear program; C[j, a] = (H/2) log det(I + Gamma_a(theta_j))."""
     J, K = C.shape
     res = linprog(np.r_[np.zeros(K), -1.0], A_ub=np.c_[-C, np.ones(J)], b_ub=np.zeros(J),
                   A_eq=np.r_[np.ones(K), 0.0][None], b_eq=[1.0], bounds=[(0, 1)] * K + [(None, None)],
                   method="highs")
     return -res.fun, res.x[:K]
-
 
 def _dsep_s1(alpha):
     s = math.sin(math.radians(alpha))
@@ -153,7 +135,6 @@ def _dsep_s1(alpha):
     Dsep, _ = _dsep_star(C)
     Dstar = max(0.5 * math.log(1 + 4 * w + 3 * (1 - w) + 12 * w * (1 - w) * s ** 2) for w in np.linspace(0, 1, 20001))
     return Dstar, Dsep
-
 
 def dsep():
     res = {"S1": {}}
@@ -169,7 +150,6 @@ def dsep():
             res[name][str(h)] = dict(Dstar=Dstar, Dsep=Dsep, ratio=Dstar / Dsep, w_sep=wsep.tolist())
             print(f"{label:28s} truth {h}: D*/D*_sep = {Dstar / Dsep:.3f}", flush=True)
     return "dsep.json", res
-
 
 if __name__ == "__main__":
     task = {"bounds": bounds, "predictions": predictions, "dsep": dsep}[sys.argv[1]]

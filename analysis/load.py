@@ -11,14 +11,12 @@ import math
 import os
 from collections import defaultdict
 from pathlib import Path
-
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 TH = ["10.0", "20.0", "40.0", "80.0", "160.0", "320.0"]
 TH_ALL = TH + ["500.0"]
 STAT = os.environ.get("STAT", "mean")
-
 
 def _load():
     raw = os.environ.get("RESULTS_DIR")
@@ -27,26 +25,20 @@ def _load():
     with gzip.open(ROOT / "data" / "main" / "runs.jsonl.gz", "rt") as f:
         return [json.loads(line) for line in f]
 
-
 def cell(r):
-    """(plant, truth) for cmp and rank, ("S1", alpha) for the alpha sweep."""
     t = r["task"]
     return ("S1", float(t["alpha"])) if t["kind"] == "alpha" else (t["plant"], t["truth"])
-
 
 R = _load()
 _BY_CELL = defaultdict(list)
 for _r in R:
     _BY_CELL[cell(_r)].append(_r)
 
-
 def records(kind=None):
     return [r for r in R if kind is None or r["task"]["kind"] == kind]
 
-
 def _value(r, L):
     return r["tau"] if L is None else r["cross"].get(L)
-
 
 def paired(cellkey, rule, L=None, pool=None):
     """tau(rule) / tau(P1) per replication, at threshold L (default: the run's own stopping level)."""
@@ -61,16 +53,13 @@ def paired(cellkey, rule, L=None, pool=None):
             out += [by[rule][i] / by["P1"][i] for i in sorted(set(by["P1"]) & set(by[rule]))]
     return np.array(out, float)
 
-
 def taus(cellkey, rule, L=None, pool=None):
     v = [_value(r, L) for k in (pool or [cellkey]) for r in _BY_CELL[k] if r["task"]["method"] == rule]
     return np.array([x for x in v if x is not None], float)
 
-
 def center(x):
     x = np.asarray(x, float)
     return float(np.mean(x)) if STAT == "mean" else float(np.median(x))
-
 
 def stat_ci(x, B=10000, seed=0):
     """Statistic (mean or median) and its 95% bootstrap interval."""

@@ -12,9 +12,7 @@ Each finished run prints one JSON line; collect them into oracle_runs.jsonl / co
 import json
 import math
 import sys
-
 import numpy as np
-
 from common import WORK
 from sctas import Truth, make_s1, box_center_truth, run
 

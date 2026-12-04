@@ -3,23 +3,20 @@ import gzip
 import json
 import sys
 from pathlib import Path
-
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "experiments"))
-from run_tasks import run_task   # noqa: E402
+from run_tasks import run_task
 
 TASKS = [{"kind": "cmp", "plant": "TwoLinkArm", "truth": 1, "method": "P1", "rep": 0, "bmax": 200},
          {"kind": "cmp", "plant": "CartPole", "truth": 0, "method": "DOPT", "rep": 3, "bmax": 200},
          {"kind": "alpha", "alpha": 90, "method": "P1", "rep": 0, "bmax": 900}]
 
-
 @pytest.fixture(scope="module")
 def published():
     with gzip.open(ROOT / "data" / "main" / "runs.jsonl.gz", "rt") as f:
         return {r["name"]: r for r in map(json.loads, f)}
-
 
 @pytest.mark.parametrize("task", TASKS, ids=lambda t: t.get("plant", "S1") + "_" + t["method"])
 def test_published_run(task, published, tmp_path):

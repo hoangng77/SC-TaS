@@ -15,14 +15,12 @@ import math
 import sys
 import time
 from pathlib import Path
-
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from common import WORK                                       # noqa: E402
-from sctas.plants import FeatureModel, SpacecraftSharedGain   # noqa: E402
-from theory import alternatives, optimise, rate, trace_design  # noqa: E402
-
+from common import WORK
+from sctas.plants import FeatureModel, SpacecraftSharedGain
+from theory import alternatives, optimise, rate, trace_design
 
 class SpacecraftLibrary(SpacecraftSharedGain):
     """The same spacecraft; test j asks for +A_j then -A_j rad/s^2 about the unit direction u_j."""
@@ -37,7 +35,6 @@ class SpacecraftLibrary(SpacecraftSharedGain):
                               boxes=[[(0.95, 1.05)], [(0.75, 0.85)], [(0.55, 0.65)]], commands=probes,
                               dt=dt, scale=np.array([1 / sq] * 3 + [1 / sigma] * 3))
 
-
 def sample(rng, family):
     K = int(rng.integers(3, 7))
     amps = np.exp(rng.uniform(math.log(0.015), math.log(0.05), K))
@@ -47,7 +44,6 @@ def sample(rng, family):
         v = rng.standard_normal((K, 3))
         dirs = list(v / np.linalg.norm(v, axis=1, keepdims=True))
     return dirs, amps
-
 
 def evaluate(dirs, amps):
     m = SpacecraftLibrary(dirs, amps)
@@ -59,7 +55,6 @@ def evaluate(dirs, amps):
     ev = np.sort(np.linalg.eigvalsh(np.einsum("a,aij->ij", w, G)))[::-1]
     return dict(P2=D / rate(trace_design(T, A), T, A, m.H), uniform=D / rate(u, T, A, m.H),
                 rank=int((ev > 0.05 * ev[0]).sum()), used=int((w > 0.02).sum()), w=np.round(w, 3).tolist())
-
 
 def summarise(rows):
     summary = {}
@@ -74,7 +69,6 @@ def summarise(rows):
                               P2_median=float(np.median(p2)), uniform_median=float(np.median(un)),
                               P2_max=float(p2.max()), uniform_max=float(un.max()))
     return summary
-
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()

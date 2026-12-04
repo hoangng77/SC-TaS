@@ -18,15 +18,13 @@ import shutil
 import sys
 import time
 from pathlib import Path
-
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from sctas import make_plant, make_s1, box_center_truth, run   # noqa: E402
+from sctas import make_plant, make_s1, box_center_truth, run
 
 LEVELS = [10., 20., 40., 80., 160., 320., 500.]     # log(1/delta) levels whose first crossing is recorded
 _PLANTS = {}
-
 
 def task_name(t):
     if t["kind"] in ("cmp", "rank"):
@@ -34,7 +32,6 @@ def task_name(t):
     if t["kind"] == "practical":
         return f"{t['plant']}_box{t['truth']}_{t['method']}_d{t['delta']:g}_rep{t['rep']:03d}"
     return f"S1_a{int(t['alpha']):03d}_{t['method']}_rep{t['rep']:03d}"
-
 
 def run_task(t, out_root):
     name = task_name(t)
@@ -74,7 +71,6 @@ def run_task(t, out_root):
     tmp.write_text(json.dumps(record))
     os.replace(tmp, dest)
     return "done", f"{name}  tau={record['tau']}  label={record['label']}  {wall:.0f}s"
-
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()

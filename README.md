@@ -3,12 +3,23 @@
 Code and data for the L4DC 2027 paper *Estimating the Noise Is Not Enough: Active Identification with
 Unknown Noise Covariance* (Lin, Nguyen, Xu, Ruchkin).
 
-Shared-Covariance Track-and-Stop (SC-TaS) decides which of several hypotheses (parameter boxes) a
-dynamical system is in, by choosing which controller to run next. The process-noise covariance is
-unknown and shared by all controllers. SC-TaS fits the parameter and the covariance jointly, allocates
-controllers by the log-determinant information rate, and stops with a likelihood certificate whose
-bounds are computed in interval arithmetic, so the error probability stays below δ for every parameter
-and covariance.
+<p align="center"><img src="docs/demo.gif" width="760" alt="SC-TaS identifying a pendulum fault"></p>
+
+A Gymnasium pendulum has one of three conditions: nominal, a weaker actuator (fault A) or a longer
+pole (fault B). We can't see the condition and we don't know the noise covariance. Each block runs one
+of five test torques from the same initial state. After every block, SC-TaS refits the parameters and
+the covariance, picks the next test, and computes a certified lower bound on the evidence for its
+current answer. It stops once that bound crosses log((M−1)/δ). Here it settles on the +2 torque and
+declares fault B after 51 blocks, with δ = e^−320.
+
+**Why the shared covariance matters.** If you plug a covariance estimate into a test designed for a
+known covariance, you get two problems. The stopping rule errs far more often than δ, and the allocation
+is wrong even when the estimate is exact. A wrong hypothesis can explain the data by inflating the
+noise along the directions you probed, so it pays to probe in several directions. SC-TaS's information
+rate (the log-determinant of I + Q^−1/2 Γ_w Q^−1/2) accounts for both, and its certificate holds for
+every parameter and covariance.
+
+`python figures/demo.py` regenerates the animation.
 
 ## Layout
 
@@ -25,7 +36,7 @@ sctas/            the algorithm (Algorithm 1 of the paper)
 experiments/      main studies (task lists, driver, Slurm scripts), theory predictions,
                   appendix/ (natural method, separate covariances, joint hypotheses, priors, oracles)
 analysis/         Tables 1-2 and every number quoted in the paper
-figures/          Figures 1-6
+figures/          Figures 1-6 and the README demo
 data/             results used in the paper (main runs, appendix summaries, predictions)
 tests/            reproduction and algorithm checks
 ```

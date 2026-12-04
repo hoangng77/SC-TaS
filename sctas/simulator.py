@@ -1,12 +1,9 @@
-"""The true instance and the block simulator; the policy never sees either."""
+"""True instance and block simulator."""
 from __future__ import annotations
-
 from dataclasses import dataclass
 import hashlib
 import json
-
 import numpy as np
-
 
 @dataclass(frozen=True)
 class Truth:
@@ -26,16 +23,13 @@ class Truth:
         object.__setattr__(self, 'theta', theta)
         object.__setattr__(self, 'Q', q)
 
-
 def box_center_truth(model, mode=0):
-    """Truth at the centre of box `mode` with Q* = I (theta* = 0 for the nominal S1 box)."""
     theta = np.asarray(model.boxes[int(mode)], float).mean(axis=1)
     if model.name == 'S1':
         if mode == 0:
             theta[:] = 0.
         return Truth(theta, np.eye(model.state_dim), int(mode), f'S1/H{mode}_center/c=1')
     return Truth(theta, np.eye(model.state_dim), int(mode), f'{model.name}/box{mode}')
-
 
 @dataclass(frozen=True)
 class Block:
@@ -45,13 +39,8 @@ class Block:
     action: int
     block_id: int
 
-
 class Simulator:
-    """Hard reset, then H transitions under one controller.
-
-    The noise of the k-th use of controller a depends only on (seed, run_id, a, k), so rules that
-    share a run_id see the same noise whenever they use the same controller (paired comparisons).
-    """
+    """Noise of the k-th use of controller a depends only on (seed, run_id, a, k)."""
 
     def __init__(self, model, truth: Truth, seed=20260923, run_id=0):
         if truth.theta.shape != (model.param_dim,) or truth.Q.shape != (model.state_dim, model.state_dim):

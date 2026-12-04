@@ -16,15 +16,11 @@ the identity; this is a change of units and leaves D(w) and the stopping time un
 """
 from fractions import Fraction
 import math
-
 import numpy as np
-
 from .models import default_prior
 from .verified import ball
 
-
 class FeatureModel:
-    """Base class: hard reset to x0, H steps of an open-loop (or known-feedback) test input."""
     static_features = None
 
     def __init__(self, name, d, m, p, H, x0, boxes, commands, dt, scale=None):
@@ -75,7 +71,7 @@ class FeatureModel:
         return base + phi @ np.asarray(theta, float)
 
     def feature_moments(self, theta, sigma=1.0, n=120, seed=3):
-        """Monte Carlo T[a, i, k, j, l] = E[(1/H) sum_s Phi_s[i, k] Phi_s[j, l]] along trajectories at theta."""
+        """Monte Carlo E[(1/H) sum_s Phi_s (x) Phi_s] along trajectories at theta."""
         rng = np.random.default_rng(seed)
         d, p, K = self.state_dim, self.param_dim, self.num_actions
         T = np.zeros((K, d, p, d, p))
@@ -91,8 +87,7 @@ class FeatureModel:
         return T
 
     def attach_planning_moments(self, sigma=1.0, n=120, seed=3):
-        """Planner moments at every box centre. The planner later uses the centre nearest its own
-        estimate, so the true parameter never enters the allocation (Appendix E)."""
+        """Moments at every box centre; the planner uses the one nearest its own estimate."""
         centers = [np.asarray(b, float).mean(axis=1) for b in self.boxes]
         widths = [np.maximum(np.asarray(b, float)[:, 1] - np.asarray(b, float)[:, 0], 1e-12)
                   for b in self.boxes]
@@ -105,22 +100,17 @@ class FeatureModel:
         h = int(np.argmin([np.max(np.abs((theta - c) / w)) for c, w in zip(centers, widths)]))
         return tensors[h]
 
-
 def _num(v, exact):
     return ball(Fraction(float(v))) if exact else float(v)
-
 
 def _cos(v, exact):
     return ball(Fraction(float(v))).cos() if exact else math.cos(float(v))
 
-
 def _sin(v, exact):
     return ball(Fraction(float(v))).sin() if exact else math.sin(float(v))
 
-
 def _arr(rows, exact):
     return np.array(rows, dtype=object) if exact else np.array(rows, float)
-
 
 class Pendulum(FeatureModel):
     """thetadot' = thetadot + dt (a sin(th) + b u),  th' = th + dt thetadot'  (semi-implicit Euler)."""
@@ -142,7 +132,6 @@ class Pendulum(FeatureModel):
         base = _arr([th + dt * thd, thd], exact)
         phi = _arr([[dt * dt * s, dt * dt * uu], [dt * s, dt * uu]], exact)
         return base, phi
-
 
 class CartPole(FeatureModel):
     """Gymnasium CartPole-v1 equations (explicit Euler); the applied force is alpha F u.
@@ -175,7 +164,6 @@ class CartPole(FeatureModel):
         phi = _arr([[n(0.0)], [dt * x1], [n(0.0)], [dt * th1]], exact)
         return base, phi
 
-
 class TwoLinkArm(FeatureModel):
     """q'' = M0(q)^-1 [diag(a) tau_max u - C0(q, q') q' - G(q) - D0 q'],  theta = (a1, a2).
 
@@ -204,7 +192,6 @@ class TwoLinkArm(FeatureModel):
                          commands=probes, dt=dt, scale=np.full(4, 1.0 / 8.020e-2))
 
     def control(self, action, t, x):
-        """Known gravity and damping compensation, a PD hold at x0, plus the test dither."""
         q1, q2, v1, v2 = (float(v) for v in np.asarray(x, float) / self.scale)
         grav = np.array([(self.m1 + self.m2) * self.g * self.l1 * math.sin(q1)
                          + self.m2 * self.g * self.l2 * math.sin(q1 + q2),
@@ -255,7 +242,6 @@ class TwoLinkArm(FeatureModel):
                     [dt * cols[0][1], dt * cols[1][1]]], exact)
         return base, phi
 
-
 class TwoLinkArmSharedGain(TwoLinkArm):
     """The same arm with one gain eta shared by both actuators, theta = (eta,).
 
@@ -288,7 +274,6 @@ class TwoLinkArmSharedGain(TwoLinkArm):
         col = (np.array([[phi[i, 0] + phi[i, 1]] for i in range(phi.shape[0])], dtype=object)
                if exact else phi.sum(axis=1, keepdims=True))
         return base, col
-
 
 class SpacecraftSharedGain(FeatureModel):
     """Rigid spacecraft, three reaction wheels sharing one bus gain eta, theta = (eta,).
@@ -342,30 +327,23 @@ class SpacecraftSharedGain(FeatureModel):
         phi = _arr([[dt * dt * Wa1[i]] for i in range(3)] + [[dt * acc1[i]] for i in range(3)], exact)
         return base, phi
 
-
 class Spacecraft_r1(SpacecraftSharedGain):
-    """Three tests about x at different amplitudes: rank-one mismatch."""
     AXES = (0, 0, 0)
-
 
 class Spacecraft_r2(SpacecraftSharedGain):
     AXES, AMPS = (0, 1), (0.050, 0.047)
 
-
 class Spacecraft_r3(SpacecraftSharedGain):
     AXES = (0, 1, 2)
-
 
 class Spacecraft_lib6(SpacecraftSharedGain):
     """Each axis at a nominal torque (energies 4 : 3 : 2 across x, y, z) and at 0.4x that torque."""
     AXES = (0, 1, 2, 0, 1, 2)
     AMPS = (0.050, 0.0433, 0.0354, 0.020, 0.0173, 0.0141)
 
-
 PLANTS = {"Pendulum": Pendulum, "CartPole": CartPole, "TwoLinkArm": TwoLinkArm,
           "ArmSharedGain": TwoLinkArmSharedGain, "Spacecraft_r1": Spacecraft_r1,
           "Spacecraft_r2": Spacecraft_r2, "Spacecraft_r3": Spacecraft_r3, "Spacecraft_lib6": Spacecraft_lib6}
-
 
 def make_plant(name, planning_moments=True):
     plant = PLANTS[name]()

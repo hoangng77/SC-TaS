@@ -14,15 +14,12 @@ import json
 import math
 import shutil
 import sys
-
 import numpy as np
-
 from common import WORK, DELTAS, runs, model_of
 from sctas import Truth, make_s1, make_plant, run
 import float_rules
 
 OUT = WORK / "natural"
-
 
 def run_part(part, worker, n_workers):
     jobs = []
@@ -48,7 +45,6 @@ def run_part(part, worker, n_workers):
         run(m, truth, rule, output=folder, replication=rep, seed=20260923 + rep, B_max=bmax,
             log_inv_delta=500.0, skip_thresholds=levels)
         print(name, flush=True)
-
 
 def evaluate(part):
     model = model_of(part)
@@ -76,7 +72,6 @@ def evaluate(part):
                         rec["ours"][str(dl)] = (hit["B"], hit["certificate"]["tested_label"])
             out.write(json.dumps(rec) + "\n")
     print("wrote", OUT / f"natural_{part}.jsonl")
-
 
 if __name__ == "__main__":
     if sys.argv[1] == "run":

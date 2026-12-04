@@ -37,9 +37,7 @@ target = {"P1": w_star, "P2": 1.0}
 tex = {"P1": r"$w^\star$", "P2": r"$w^{\rm tr}$"}
 TAU = {m: next(r["B"] for r in D["runs"][m] if r.get("Z", -1e9) > THRESHOLD) for m in RULES}
 
-
 def stop_marks(ax, y_text):
-    """Vertical line where each rule stops, labelled with its stopping time (axes-fraction height y_text)."""
     if not STOP_MARKS:
         return
     for i, m in enumerate(RULES):
@@ -48,11 +46,9 @@ def stop_marks(ax, y_text):
         ax.text(TAU[m], y_text - 0.09 * i, f" stop {TAU[m]}", color=c, fontsize=6.5, ha="right",
                 va="top", transform=ax.get_xaxis_transform())
 
-
 def series(m, key):
     rows = [r for r in D["runs"][m] if key in r]
     return np.array([r["B"] for r in rows]), rows
-
 
 def p_allocation(ax):
     for m in RULES:
@@ -67,12 +63,10 @@ def p_allocation(ax):
     ax.legend(frameon=False, loc="center", bbox_to_anchor=(0.42, 0.55), fontsize=7)
     stop_marks(ax, 0.52)
 
-
 def ellipse(ax, Q, **kw):
     vals, vecs = np.linalg.eigh(np.asarray(Q))
     ang = math.degrees(math.atan2(vecs[1, 1], vecs[0, 1]))
     ax.add_patch(Ellipse((0, 0), 2 * math.sqrt(vals[1]), 2 * math.sqrt(vals[0]), angle=ang, fill=False, **kw))
-
 
 def p_ellipse(ax):
     ellipse(ax, np.eye(2), color=REF, lw=1.0, alpha=0.8)
@@ -92,7 +86,6 @@ def p_ellipse(ax):
     ax.set_xlabel(AXIS_LABELS[0])
     ax.set_ylabel(AXIS_LABELS[1])
 
-
 def p_noise_time(ax):
     for m in RULES:
         B, rows = series(m, "Q_rival")
@@ -108,7 +101,6 @@ def p_noise_time(ax):
     ax.set_ylim(0.5, 5.6); ax.set_xlabel("blocks $B$"); ax.set_ylabel("variance of competitor's noise")
     ax.legend(frameon=False, loc="upper left", fontsize=6.5, ncol=2)
     stop_marks(ax, 0.70)
-
 
 def p_evidence(ax):
     for m in RULES:
@@ -126,7 +118,6 @@ def p_evidence(ax):
     ax.plot([], [], color=REF, lw=0.7, ls=(0, (1, 1.5)), label=r"$B\,D(w)$")
     ax.set_ylim(-20, 420); ax.set_xlabel("blocks $B$"); ax.set_ylabel("evidence $Z_B$")
     ax.legend(frameon=False, loc="lower right", fontsize=7)
-
 
 DRAW = {"allocation": p_allocation, "ellipse": p_ellipse, "noise_time": p_noise_time, "evidence": p_evidence}
 for NAME, PANELS, NCOLS, FIGSIZE in FIGURES:

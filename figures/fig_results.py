@@ -30,15 +30,12 @@ NAME = "fig_results"
 BND = json.load(open(data("rot_bounds.json")))
 DELTAS = ("0.01", "0.05", "0.1", "0.2", "0.5")
 
-
 def center(t):
-    """Point estimate and 95% interval of the chosen statistic."""
     t = np.asarray(t, float)
     if STAT == "mean":
         m = t.mean(); h = 1.96 * t.std(ddof=1) / math.sqrt(len(t))
         return m, m - h, m + h
     return med_ci(t)
-
 
 def lines(ax, xs, pools, bounds, offset, connect=True):
     ax.plot(xs, bounds, color="#22313F", lw=0.9, ls=":", zorder=1, label="lower bound")
@@ -50,7 +47,6 @@ def lines(ax, xs, pools, bounds, offset, connect=True):
                     color=M["color"], marker=M["marker"], ms=3.8 if m == "P1" else 3.2,
                     lw=M["lw"] if connect else 0, elinewidth=0.7, capsize=1.4, label=M["label"],
                     zorder=4 if m == "P1" else 3)
-
 
 def error_panel(ax):
     nat = [json.loads(l) for l in open(data("natural_S1.jsonl")) if l.startswith("{")]
@@ -72,7 +68,6 @@ def error_panel(ax):
                     label=lab if key != "ours" else None)
     ax.set_xticks(xs); ax.set_xticklabels([d.lstrip("0") if d != "0.5" else ".5" for d in DELTAS]); ax.set_xlim(-0.5, len(DELTAS) - 0.5); ax.set_ylim(-0.005, 0.22)
     ax.set_xlabel(r"error tolerance $\delta$"); ax.set_ylabel("error rate")
-
 
 n = 4 if ERROR_PANEL else 3
 fig, axes = plt.subplots(1, n, figsize=FIGSIZE, gridspec_kw=dict(width_ratios=[1.1, 1, 1, 1][:n]))

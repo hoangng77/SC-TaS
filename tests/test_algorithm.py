@@ -3,16 +3,14 @@ import json
 import math
 import sys
 from pathlib import Path
-
 import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from sctas import make_s1, box_center_truth, run_trial   # noqa: E402
-from sctas.tracking import project_lower_simplex          # noqa: E402
+from sctas import make_s1, box_center_truth, run_trial
+from sctas.tracking import project_lower_simplex
 
 LEVEL = 20.0
-
 
 @pytest.fixture(scope="module")
 def trial(tmp_path_factory):
@@ -23,7 +21,6 @@ def trial(tmp_path_factory):
     rows = [json.loads(line) for line in (out / "trajectory.jsonl").read_text().splitlines()]
     return model, summary, rows
 
-
 def test_tracking_and_forced_exploration(trial):
     model, _, rows = trial
     K = model.num_actions
@@ -32,12 +29,10 @@ def test_tracking_and_forced_exploration(trial):
         assert np.abs(N - W).sum() <= 2 * (K - 1) + 1e-9          # Appendix C.3, Lemma 12
         assert N.min() >= math.sqrt(B) - 2 * K - 1e-9
 
-
 def test_planner_only_after_warm_up(trial):
     model, _, rows = trial
     for r in rows:
         assert (r["B"] - 1 < model.initialization_blocks) == (r["planning_source"] == "initialization")
-
 
 def test_stopping_rule(trial):
     model, summary, rows = trial
@@ -48,7 +43,6 @@ def test_stopping_rule(trial):
     first = next(r for r in finite if r["certificate"]["evidence_lower"] > beta)
     assert summary["status"] == "stopped" and summary["tau_blocks"] == first["B"] == rows[-1]["B"]
     assert summary["label"] == first["certificate"]["tested_label"] == first["fit"]["label"] == 0
-
 
 def test_projection():
     w = project_lower_simplex(np.array([1.0, 0.0, 0.0]), 0.1)

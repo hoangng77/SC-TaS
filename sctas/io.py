@@ -5,9 +5,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
-
 import numpy as np
-
 
 def jsonable(value):
     if is_dataclass(value):
@@ -28,11 +26,9 @@ def jsonable(value):
         return str(value)
     return value
 
-
 def canonical_hash(value):
     blob = json.dumps(jsonable(value), sort_keys=True, separators=(",", ":"), allow_nan=False)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()
-
 
 def write_json(path, value):
     path = Path(path)
@@ -40,7 +36,6 @@ def write_json(path, value):
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(json.dumps(jsonable(value), indent=2, sort_keys=True, allow_nan=False), encoding="utf-8")
     tmp.replace(path)
-
 
 def append_jsonl(path, value):
     path = Path(path)

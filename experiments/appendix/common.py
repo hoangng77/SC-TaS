@@ -14,8 +14,7 @@ WORK = Path(os.environ.get("SCTAS_WORK", ROOT / "results" / "appendix"))
 DATA = ROOT / "data" / "appendix"
 DELTAS = (0.5, 0.2, 0.1, 0.05, 0.01)
 
-from sctas import make_plant, make_s1   # noqa: E402
-
+from sctas import make_plant, make_s1
 
 def model_of(name):
     """Model of a run folder name: S1a<alpha>_..., S1_m..., SC_..., ArmSharedGain_..., Spacecraft_lib6_..."""
@@ -27,13 +26,10 @@ def model_of(name):
         return make_plant("Spacecraft_lib6", planning_moments=False)
     return make_plant(name.split("_P")[0], planning_moments=False)
 
-
 def main_runs():
-    """{record name: record} of the 12,800 main runs (data/main/runs.jsonl.gz)."""
+    """Main-study records by name."""
     with gzip.open(ROOT / "data" / "main" / "runs.jsonl.gz", "rt") as f:
         return {r["name"]: r for r in map(json.loads, f)}
 
-
 def runs(pattern):
-    """Finished run folders under WORK matching a glob pattern."""
     return [p for p in sorted(WORK.glob(pattern)) if (p / "run_summary.json").exists()]

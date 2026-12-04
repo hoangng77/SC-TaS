@@ -9,7 +9,6 @@ IW(nu, q I) with nu = d + 2. The default q = 1 has mean I but E[Q^-1] = nu I. Va
 import json
 import math
 import sys
-
 from common import WORK, DELTAS, runs, model_of
 from separate import first_crossings
 

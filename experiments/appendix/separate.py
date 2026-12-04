@@ -13,15 +13,12 @@ import json
 import math
 import shutil
 import sys
-
 import numpy as np
-
 from common import ROOT, WORK, runs, model_of, main_runs
 from sctas import make_s1, make_plant, box_center_truth, run
 import float_rules
 
 OUT = WORK / "separate"
-
 
 def run_part(worker, n_workers):
     jobs = []
@@ -40,9 +37,7 @@ def run_part(worker, n_workers):
             log_inv_delta=L, continuation=True, skip_thresholds=[320., 500.])
         print(name, flush=True)
 
-
 def first_crossings(m, folder, modes, priors, levels):
-    """{(mode, prior name): {L: (B, label)}} over every prefix of the run."""
     raw = np.load(folder / "raw_data.npz")
     r, P, blk = float_rules.transitions(m, raw)
     A = raw["action"]
@@ -72,14 +67,11 @@ def first_crossings(m, folder, modes, priors, levels):
             break
     return out
 
-
 def ours_name(name):
-    """Main-study record of SC-TaS on the same stream as the separate run `name`."""
     rep = int(name.split("_r")[-1])
     if name.startswith("S1a"):
         return f"S1_a{int(name[3:].split('_')[0]):03d}_P1_rep{rep:03d}"
     return f"{name.split('_P')[0]}_box0_P1_rep{rep:03d}"
-
 
 def evaluate():
     main = main_runs()
@@ -94,10 +86,8 @@ def evaluate():
             out.write(json.dumps(rec) + "\n")
             print(rec, flush=True)
 
-
 def single_controller():
-    """Best case for the separate procedure: it uses only the blocks of the controller selected by
-    w*_sep (controller 1 here, fixed in advance), so it pays a single covariance penalty."""
+    """Separate statistic on controller 1 only (the one w*_sep picks), so one covariance penalty."""
     with open(OUT / "sep_a0_results.jsonl", "w") as out:
         for folder in runs("separate/runs/*"):
             name = folder.name
@@ -122,12 +112,10 @@ def single_controller():
                     break
             out.write(json.dumps(dict(run=name, hit=hit)) + "\n")
 
-
 def bootstrap_median(x, B=10000, seed=0):
     x = np.asarray(x, float)
     b = np.median(np.random.default_rng(seed).choice(x, (B, len(x))), axis=1)
     return float(np.median(x)), float(np.percentile(b, 2.5)), float(np.percentile(b, 97.5))
-
 
 def summary():
     dsep = json.loads((ROOT / "data" / "theory" / "dsep.json").read_text())
@@ -167,7 +155,6 @@ def summary():
             out["prior"][system][pn] = row
     (OUT / "sep_summary.json").write_text(json.dumps(out, indent=1))
     print(json.dumps(out["separate"], indent=1))
-
 
 if __name__ == "__main__":
     task = sys.argv[1]

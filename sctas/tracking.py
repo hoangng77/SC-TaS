@@ -1,11 +1,8 @@
-"""Forced exploration and cumulative tracking (Section 4, Sampling rule; Appendix C.3)."""
+"""Forced exploration and C-tracking (Appendix C.3)."""
 import math
-
 import numpy as np
 
-
 def project_lower_simplex(target, epsilon):
-    """Euclidean projection of `target` onto {v in simplex : v_a >= epsilon}."""
     target = np.asarray(target, dtype=float)
     K = len(target)
     mass = 1.0 - K * epsilon
@@ -20,10 +17,8 @@ def project_lower_simplex(target, epsilon):
     threshold = cssv[active[-1]] / (active[-1] + 1)
     return np.maximum(z - threshold, 0) + epsilon
 
-
 class CTracking:
-    """A_b = argmax_a (sum_{t<=b} w~_{t,a} - N_a(b-1)), with w~_b the target projected onto
-    entries >= eps_b = 1 / (2 sqrt(K^2 + b))."""
+    """A_b = argmax_a sum_t w~_{t,a} - N_a, with w~ projected onto entries >= 1 / (2 sqrt(K^2 + b))."""
 
     def __init__(self, num_actions):
         self.N = np.zeros(num_actions, dtype=np.int64)
